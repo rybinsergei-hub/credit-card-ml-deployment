@@ -1,0 +1,30 @@
+version: "3.9"
+
+services:
+  ml-service:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: credit-default-ml-service:latest
+    container_name: credit-default-ml-service
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./logs:/service/logs
+    restart: unless-stopped
+
+  # Сервис-имитация точки сбора логов. В боевом контуре на его месте мог бы
+  # находиться Logstash (часть стека ELK) или Promtail (для Loki+Grafana),
+  # который читает logs/requests.log и передаёт записи в систему мониторинга.
+  # Здесь используется простой nginx, отдающий содержимое каталога с логами
+  # по HTTP, чтобы визуализировать сам факт подключения внешнего сборщика.
+  log-viewer:
+    image: nginx:1.27-alpine
+    container_name: credit-default-log-viewer
+    ports:
+      - "8080:80"
+    volumes:
+      - ./logs:/usr/share/nginx/html:ro
+    depends_on:
+      - ml-service
+    restart: unless-stopped
